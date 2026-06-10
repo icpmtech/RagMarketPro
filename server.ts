@@ -19,8 +19,6 @@ import {
   orderBy
 } from 'firebase/firestore';
 import { createServer as createViteServer } from 'vite';
-// @ts-ignore
-import * as pdfParser from 'pdf-parse';
 
 // Prevent Node process from crashing on unhandled rejections or uncaught exceptions
 process.on('unhandledRejection', (reason, promise) => {
@@ -64,7 +62,7 @@ function getAI(): GoogleGenAI {
 
 // Helper for generating content with a robust model fallback chain
 async function generateContentWithFallback(params: any): Promise<any> {
-  const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+  const models = ['gemini-2.5-flash'];
   let lastError: any = null;
   const baseConfig = { ...params };
   
@@ -194,51 +192,29 @@ app.post('/api/documents/upload', upload.single('file'), async (req, res) => {
 
     // Extract text depending on file types
     if (mimetype === 'application/pdf' || originalname.endsWith('.pdf')) {
-      // Attempt fast local PDF parsing first
       try {
-        console.log(`Starting local PDF text extraction using pdf-parse for document: ${originalname}`);
-        if (pdfParser && (pdfParser as any).PDFParse) {
-          const instance = new (pdfParser as any).PDFParse({ data: buffer });
-          const parsed = await instance.getText();
-          textContent = parsed?.text || '';
-        } else {
-          const parsePdf = typeof pdfParser === 'function' ? pdfParser : (pdfParser as any).default || pdfParser;
-          if (typeof parsePdf === 'function') {
-            const parsed = await parsePdf(buffer);
-            textContent = parsed?.text || '';
-          }
-        }
-        console.log(`Successfully extracted ${textContent.length} characters from PDF locally using pdf-parse`);
-      } catch (localErr: any) {
-        console.warn('Local PDF extraction failed or not supported, trying Gemini backup:', localErr);
-      }
-
-      // If local extraction is empty or failed, fall back to Gemini visual/OCR parser
-      if (!textContent || textContent.trim().length === 0) {
-        try {
-          console.log(`Starting fallback PDF visual/OCR extraction using Gemini for: ${originalname}`);
-          const geminiParserResponse = await generateContentWithFallback({
-            contents: {
-              parts: [
-                {
-                  inlineData: {
-                    data: buffer.toString('base64'),
-                    mimeType: 'application/pdf'
-                  }
-                },
-                {
-                  text: 'Extract and output all readable text from this PDF document literally, preserving paragraph divisions. Do not summarize, outline, explain, or edit the content, and do not add any conversation or pleasantries. Output only the verbatim extracted document text.'
+        console.log(`Starting PDF visual/OCR extraction using Gemini 2.5 Flash for: ${originalname}`);
+        const geminiParserResponse = await generateContentWithFallback({
+          contents: {
+            parts: [
+              {
+                inlineData: {
+                  data: buffer.toString('base64'),
+                  mimeType: 'application/pdf'
                 }
-              ]
-            }
-          });
-          textContent = geminiParserResponse.text || '';
-          console.log(`Successfully extracted ${textContent.length} characters from PDF using Gemini backup`);
-        } catch (err: any) {
-          console.error('All PDF parsing methods (local and Gemini fallback) failed:', err);
-          res.status(500).json({ error: 'Failed to extract text from PDF document: ' + err.message });
-          return;
-        }
+              },
+              {
+                text: 'Extract and output all readable text from this PDF document literally, preserving paragraph divisions. Do not summarize, outline, explain, or edit the content, and do not add any conversation or pleasantries. Output only the verbatim extracted document text.'
+              }
+            ]
+          }
+        });
+        textContent = geminiParserResponse.text || '';
+        console.log(`Successfully extracted ${textContent.length} characters from PDF using Gemini`);
+      } catch (err: any) {
+        console.error('Gemini PDF parsing failed:', err);
+        res.status(500).json({ error: 'Failed to extract text from PDF document: ' + err.message });
+        return;
       }
     } else {
       // Treat as standard utf-8 plain text (plain, md, csv, json)
@@ -262,10 +238,10 @@ app.post('/api/documents/upload', upload.single('file'), async (req, res) => {
     // Generate unique ID for Document
     const documentId = 'doc_' + Math.random().toString(36).substring(2, 15);
 
-    // Compute embeddings in parallel (batches of 8 to avoid rate constraints) using standard preview embedding model
+    // Compute embeddings in parallel (batches of 25 to avoid rate constraints) using standard preview embedding model
     const embeddingResultsByChunk: number[][] = [];
-    for (let i = 0; i < textChunks.length; i += 8) {
-      const batch = textChunks.slice(i, i + 8);
+    for (let i = 0; i < textChunks.length; i += 25) {
+      const batch = textChunks.slice(i, i + 25);
       const batchPromises = batch.map(async (text) => {
         try {
           return await embedContentWithFallback(text);
