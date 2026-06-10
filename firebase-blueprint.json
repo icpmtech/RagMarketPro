@@ -1,0 +1,86 @@
+{
+  "entities": {
+    "UserDocument": {
+      "title": "UserDocument",
+      "description": "Metadata of a document uploaded by a user",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "userId": { "type": "string" },
+        "size": { "type": "number" },
+        "type": { "type": "string" },
+        "chunkCount": { "type": "number" },
+        "uploadedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "userId", "size", "type", "chunkCount", "uploadedAt"]
+    },
+    "DocumentChunk": {
+      "title": "DocumentChunk",
+      "description": "A split portion of an uploaded document with embedding vector",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "documentId": { "type": "string" },
+        "userId": { "type": "string" },
+        "text": { "type": "string" },
+        "embedding": {
+          "type": "array",
+          "description": "The vector embedding of length 768"
+        },
+        "index": { "type": "number" }
+      },
+      "required": ["id", "documentId", "userId", "text", "embedding", "index"]
+    },
+    "ChatSession": {
+      "title": "ChatSession",
+      "description": "A chat session with specific queries over uploaded documents",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "userId": { "type": "string" },
+        "documentId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "userId", "documentId", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A message within a chat session",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "sessionId": { "type": "string" },
+        "userId": { "type": "string" },
+        "role": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "sourceChunks": {
+          "type": "array",
+          "description": "List of sources cited for RAG"
+        }
+      },
+      "required": ["id", "sessionId", "userId", "role", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/documents/{documentId}": {
+      "schema": "UserDocument",
+      "description": "User uploaded documents"
+    },
+    "/documents/{documentId}/chunks/{chunkId}": {
+      "schema": "DocumentChunk",
+      "description": "Chunks belonging to an uploaded document"
+    },
+    "/chats/{chatId}": {
+      "schema": "ChatSession",
+      "description": "User chat sessions"
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": "ChatMessage",
+      "description": "Messages inside a chat session"
+    }
+  }
+}

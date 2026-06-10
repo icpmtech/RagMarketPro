@@ -1,0 +1,30 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Global Safety Net: Default-deny catch-all for unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- UserDocument Collections /documents/{documentId} ---
+    match /documents/{documentId} {
+      allow read, write: if true;
+      
+      // --- DocumentChunks sub-collection under /documents/{documentId}/chunks/{chunkId} ---
+      match /chunks/{chunkId} {
+        allow read, write: if true;
+      }
+    }
+
+    // --- ChatSession Collection /chats/{chatId} ---
+    match /chats/{chatId} {
+      allow read, write: if true;
+      
+      // --- ChatMessage sub-collection under /chats/{chatId}/messages/{messageId} ---
+      match /messages/{messageId} {
+        allow read, write: if true;
+      }
+    }
+  }
+}

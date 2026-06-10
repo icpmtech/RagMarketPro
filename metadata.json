@@ -1,0 +1,6 @@
+{
+  "name": "Gemini Flash RAG Workspace",
+  "description": "Full-stack Retrieval-Augmented Generation application indexing documents into semantic embeddings and answering queries selectively using Gemini 3.5 Flash.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
