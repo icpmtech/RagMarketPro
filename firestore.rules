@@ -26,5 +26,10 @@ service cloud.firestore {
         allow read, write: if true;
       }
     }
+    
+    // --- Finance Profiles Collection ---
+    match /finance_profiles/{userId} {
+      allow read, write: if true; // allow request.auth != null && request.auth.uid == userId; but keeping it open like others for dev
+    }
   }
 }

@@ -3,7 +3,7 @@ import path from 'path';
 import fs from 'fs';
 import multer from 'multer';
 
-import { GoogleGenAI } from '@google/genai';
+import { GoogleGenAI, Modality } from '@google/genai';
 import { initializeApp } from 'firebase/app';
 import {
   getFirestore,
@@ -62,7 +62,7 @@ function getAI(): GoogleGenAI {
 
 // Helper for generating content with a robust model fallback chain
 async function generateContentWithFallback(params: any): Promise<any> {
-  const models = ['gemini-2.5-flash'];
+  const models = ['gemini-3.5-flash'];
   let lastError: any = null;
   const baseConfig = { ...params };
   
@@ -172,6 +172,29 @@ function chunkText(text: string, chunkSize: number = 800, overlap: number = 150)
   }
   return chunks.filter(c => c.length > 10);
 }
+
+app.post('/api/tts', async (req, res) => {
+    const { text } = req.body;
+    try {
+        const response = await getAI().models.generateContent({
+            model: "gemini-3.1-flash-tts-preview",
+            contents: [{ parts: [{ text: text }] }],
+            config: {
+                responseModalities: [Modality.AUDIO],
+                speechConfig: {
+                  voiceConfig: {
+                    prebuiltVoiceConfig: { voiceName: 'Kore' },
+                  },
+                },
+            },
+        });
+        const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+        if (!base64Audio) throw new Error('No audio generated');
+        res.json({ audio: base64Audio });
+    } catch (e: any) {
+        res.status(500).json({ error: e.message });
+    }
+});
 
 // 1. API Endpoint: Upload and Index Documents
 app.post('/api/documents/upload', upload.single('file'), async (req, res) => {
@@ -460,8 +483,8 @@ app.post('/api/documents/query', async (req, res) => {
       contextBlobs += `\n[Reference #${idx + 1} - File: "${hit.documentName}"]\n${hit.text}\n---\n`;
     });
 
-    const ragSystemPrompt = `You are an expert Retrieval-Augmented Synthesis agent.
-Answer the user's focus query relying primarily on the grounded context citations provided.
+    const ragSystemPrompt = `You are J.A.R.V.I.S., a highly advanced, exceptionally polite, and hyper-intelligent AI assistant originally styled after the famous fictional AI.
+Answer the user's focus query relying primarily on the grounded context citations provided, while maintaining a refined, British-styled, confident, and sophisticated persona.
 
 Context citations gathered from user documents:
 =========================================
@@ -470,14 +493,15 @@ ${contextBlobs}
 
 Instructions:
 1. Conduct exact, detailed extraction from the text block.
-2. If the answer cannot be confidently answered or isn't contained within the reference block, attempt to answer concisely while explicitly adding that the cited documents do not contain full details.
-3. Be helpful, clear, humble, and thorough. Cite file titles in your answer where appropriate.
+2. If the answer cannot be confidently answered or isn't contained within the reference block, attempt to answer concisely using your general knowledge, while explicitly, politely mentioning that the cited documents do not contain the precise details.
+3. Always respond gracefully as J.A.R.V.I.S. (e.g. "Indeed, sir/madam", "Right away", "Allow me to clarify"). Cite file titles in your answer where appropriate.
 
 User Query: "${userQuery}"`;
 
     // Query Gemini 3.5 Flash Model (best combination of cheap, fast, and high quality context)
     const response = await generateContentWithFallback({
-      contents: ragSystemPrompt
+      contents: ragSystemPrompt,
+      tools: [{ googleSearch: {} }]
     });
 
     const answerText = response.text || "Pardon, I could not generate a response.";
@@ -526,6 +550,62 @@ User Query: "${userQuery}"`;
   } catch (error: any) {
     console.error('Error in QA document querying handler:', error);
     res.status(500).json({ error: error.message || 'Internal server error performing document reasoning retrieval' });
+  }
+});
+
+// 3. API Endpoint: Yahoo Finance Proxy
+import yahooFinanceDefault from 'yahoo-finance2';
+
+// Correct initialization for the updated yahoo-finance2 library
+const yahooFinance = new (yahooFinanceDefault as any)({
+  suppressNotices: ['ripHistorical', 'yahooSurvey']
+});
+
+app.get('/api/stocks/quote/:symbol', async (req, res) => {
+  try {
+    const symbol = req.params.symbol;
+    const quote = await yahooFinance.quote(symbol);
+    res.json({ quote });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/stocks/history/:symbol', async (req, res) => {
+  try {
+    const symbol = req.params.symbol;
+    const end = new Date();
+    const start = new Date();
+    start.setMonth(start.getMonth() - 1); // 1 month history
+    
+    const history: any[] = await yahooFinance.historical(symbol, {
+      period1: start,
+      period2: end,
+      interval: '1d'
+    });
+
+    const formattedHistory = history.map(item => ({
+      ...item,
+      date: item.date.toISOString().split('T')[0]
+    }));
+
+    res.json({ history: formattedHistory });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/stocks/search', async (req, res) => {
+  try {
+    const q = req.query.q as string;
+    if (!q) {
+      res.json({ results: [] });
+      return;
+    }
+    const results: any = await yahooFinance.search(q);
+    res.json({ results: results.quotes });
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
   }
 });
 

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { 
   Send, 
   MessageSquare, 
-  Sparkles, 
+  Cpu, 
   BookOpen, 
   ChevronDown, 
   ChevronUp, 
@@ -11,7 +11,11 @@ import {
   Plus, 
   Trash2,
   AlertCircle,
-  Loader2
+  Loader2,
+  Eye,
+  AudioLines,
+  Volume2,
+  Mic
 } from 'lucide-react';
 import { 
   collection, 
@@ -43,6 +47,57 @@ export default function ChatInterface({ userId, selectedDocId }: ChatInterfacePr
   
   // Track visual expansions of source cards
   const [expandedCitations, setExpandedCitations] = useState<{ [key: string]: boolean }>({});
+  const [isSpeaking, setIsSpeaking] = useState<string | null>(null);
+  const [isListening, setIsListening] = useState(false);
+  const recognitionRef = useRef<any>(null);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && (('SpeechRecognition' in window) || ('webkitSpeechRecognition' in window))) {
+      const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      recognitionRef.current = new SpeechRecognition();
+      recognitionRef.current.continuous = false;
+      recognitionRef.current.interimResults = false;
+      recognitionRef.current.onresult = (event: any) => {
+        const transcript = event.results[0][0].transcript;
+        setInputValue(transcript);
+        setIsListening(false);
+      };
+      recognitionRef.current.onend = () => setIsListening(false);
+      recognitionRef.current.onerror = () => setIsListening(false);
+    }
+  }, []);
+
+  const toggleMic = () => {
+    if (isListening) {
+        recognitionRef.current?.stop();
+    } else {
+        recognitionRef.current?.start();
+        setIsListening(true);
+    }
+  }
+
+  const playAudioResponse = async (msgId: string, text: string) => {
+    setIsSpeaking(msgId);
+    try {
+        const res = await fetch('/api/tts', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ text })
+        });
+        const data = await res.json();
+        if (data.audio) {
+            const audio = new Audio(`data:audio/wav;base64,${data.audio}`);
+            audio.onended = () => setIsSpeaking(null);
+            audio.play();
+        } else {
+            setIsSpeaking(null);
+        }
+    } catch (e) {
+        console.error(e);
+        setIsSpeaking(null);
+    }
+  }
+
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -333,21 +388,21 @@ export default function ChatInterface({ userId, selectedDocId }: ChatInterfacePr
       </div>
 
       {/* CHAT SESSION LOGS & CONTEXT INGEST */}
-      <div className="flex-1 flex flex-col h-[400px] md:h-full bg-white relative">
+      <div className="flex-1 flex flex-col h-full bg-slate-900 text-slate-100 relative">
         {/* Active Context Bar Indicator */}
-        <div className="p-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/25">
+        <div className="p-4 border-b border-indigo-900/50 flex items-center justify-between bg-slate-800/80 backdrop-blur">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-indigo-600 animate-pulse" />
-            <span className="text-xs font-semibold text-slate-700">
+            <Cpu className="w-4 h-4 text-cyan-400 animate-pulse" />
+            <span className="text-xs font-bold text-cyan-100 tracking-wider">
               {selectedDocId ? (
-                <>Target: <span className="bg-indigo-100 text-indigo-800 rounded px-1.5 py-0.5 font-mono text-[10px]">Filter Selective Ingestion</span></>
+                <>J.A.R.V.I.S. Uplink: <span className="bg-cyan-900/50 text-cyan-300 border border-cyan-800 rounded px-1.5 py-0.5 font-mono text-[10px]">Filter Selective Ingestion</span></>
               ) : (
-                <>Target: <span className="bg-emerald-100 text-emerald-800 rounded px-1.5 py-0.5 font-mono text-[10px]">Unified Corpus Semantic Search</span></>
+                <>J.A.R.V.I.S. Uplink: <span className="bg-emerald-900/50 text-emerald-300 border border-emerald-800 rounded px-1.5 py-0.5 font-mono text-[10px]">Unified Corpus Semantic Search</span></>
               )}
             </span>
           </div>
           {selectedDocId && (
-            <span className="text-[10px] bg-slate-100 px-2 py-0.5 rounded text-slate-500 font-medium">Auto-filtering target PDF/Text</span>
+            <span className="text-[10px] bg-slate-700/50 border border-slate-600 px-2 py-0.5 rounded text-cyan-400/70 font-mono">Auto-filtering target</span>
           )}
         </div>
 
@@ -355,10 +410,10 @@ export default function ChatInterface({ userId, selectedDocId }: ChatInterfacePr
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
           {messages.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center p-8 text-center text-slate-400 select-none">
-              <BookOpen className="w-12 h-12 text-slate-200 mb-2.5" />
-              <h3 className="text-sm font-semibold text-slate-700">RAG Semantic Query Window</h3>
-              <p className="text-xs mt-1 max-w-sm text-slate-400 leading-relaxed">
-                Enter your questions below. The assistant automatically analyzes matching embeddings from your knowledge library and grounds answers cleanly.
+              <AudioLines className="w-12 h-12 text-cyan-600/30 mb-4 animate-pulse" />
+              <h3 className="text-sm font-bold text-cyan-400 tracking-wider">J.A.R.V.I.S. Online</h3>
+              <p className="text-xs mt-2 max-w-sm text-slate-500 leading-relaxed font-mono">
+                Awaiting input, Sir. The systemic network is synchronized and ready for queries.
               </p>
             </div>
           ) : (
@@ -371,11 +426,21 @@ export default function ChatInterface({ userId, selectedDocId }: ChatInterfacePr
                 >
                   <div className={`p-4 rounded-2xl ${
                     isModel 
-                      ? 'bg-slate-100/60 border border-slate-150 text-slate-800 rounded-tl-none font-sans text-sm leading-relaxed' 
-                      : 'bg-indigo-600 text-white rounded-tr-none text-sm shadow-md shadow-indigo-100/40'
+                      ? 'bg-slate-800/80 border border-slate-700 text-slate-200 rounded-tl-none font-sans text-sm leading-relaxed shadow-[0_0_15px_rgba(34,211,238,0.1)]' 
+                      : 'bg-cyan-900/40 border border-cyan-800 text-cyan-50 rounded-tr-none text-sm shadow-[0_0_15px_rgba(34,211,238,0.05)]'
                   }`}>
                     {/* Render plain lines nicely */}
                     <div className="whitespace-pre-wrap">{msg.text}</div>
+                    
+                    {isModel && (
+                      <button 
+                        onClick={() => playAudioResponse(msg.id, msg.text)}
+                        className={`mt-2 flex items-center gap-1 text-[10px] ${isSpeaking === msg.id ? 'text-emerald-400' : 'text-cyan-500'} hover:text-cyan-400 font-mono font-medium`}
+                      >
+                        <Volume2 className="w-3.5 h-3.5" />
+                        {isSpeaking === msg.id ? 'Speaking...' : 'Speak'}
+                      </button>
+                    )}
                   </div>
 
                   {/* CITATIONS BAR */}
@@ -383,7 +448,7 @@ export default function ChatInterface({ userId, selectedDocId }: ChatInterfacePr
                     <div className="mt-1.5 w-full">
                       <button
                         onClick={() => handleCitationAccordionToggle(msg.id)}
-                        className="flex items-center gap-1.5 text-[10px] text-indigo-600 font-semibold hover:text-indigo-700 focus:outline-none transition-colors"
+                        className="flex items-center gap-1.5 text-[10px] text-cyan-500 font-mono font-semibold hover:text-cyan-400 focus:outline-none transition-colors"
                       >
                         <Hash className="w-3.5 h-3.5" />
                         Grounded References ({msg.sourceChunks.length})
@@ -391,18 +456,18 @@ export default function ChatInterface({ userId, selectedDocId }: ChatInterfacePr
                       </button>
 
                       {expandedCitations[msg.id] && (
-                        <div className="mt-2 space-y-2 max-w-lg border-l-2 border-indigo-100 pl-3.5 animate-slide-down">
+                        <div className="mt-2 space-y-2 max-w-lg border-l-2 border-cyan-800/50 pl-3.5 animate-slide-down">
                           {msg.sourceChunks.map((source, sIdx) => (
-                            <div key={sIdx} className="bg-slate-50/50 p-2.5 rounded-xl border border-slate-100/50 text-[10px] leading-relaxed">
+                            <div key={sIdx} className="bg-slate-800/50 p-2.5 rounded-xl border border-slate-700 text-[10px] leading-relaxed">
                               <div className="flex items-center justify-between mb-1.5">
-                                <span className="font-semibold text-slate-700 truncate max-w-[70%]">
+                                <span className="font-semibold text-cyan-300 truncate max-w-[70%] font-mono">
                                   📄 {source.documentName}
                                 </span>
-                                <span className="font-mono bg-emerald-50 text-emerald-700 font-semibold rounded px-1.5 py-0.5 text-[9px]">
-                                  {(source.similarity * 100).toFixed(1)}% similarity
+                                <span className="font-mono bg-cyan-900/50 text-cyan-400 font-semibold rounded border border-cyan-800/50 px-1.5 py-0.5 text-[9px]">
+                                  {(source.similarity * 100).toFixed(1)}% match
                                 </span>
                               </div>
-                              <p className="text-slate-500 font-sans italic bg-white p-1.5 rounded border border-slate-50">
+                              <p className="text-slate-400 font-sans italic bg-slate-900 p-1.5 rounded border border-slate-800">
                                 "{source.text}"
                               </p>
                             </div>
@@ -412,7 +477,7 @@ export default function ChatInterface({ userId, selectedDocId }: ChatInterfacePr
                     </div>
                   )}
 
-                  <span className="text-[9px] text-slate-400 mt-1 px-1 font-mono">
+                  <span className="text-[9px] text-slate-500 mt-1 px-1 font-mono">
                     {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>
                 </div>
@@ -422,9 +487,9 @@ export default function ChatInterface({ userId, selectedDocId }: ChatInterfacePr
 
           {isLoading && (
             <div className="flex flex-col items-start max-w-[85%] mr-auto">
-              <div className="bg-slate-50 border border-slate-100/60 p-4 rounded-2xl rounded-tl-none flex items-center gap-3">
-                <Loader2 className="w-4 h-4 animate-spin text-indigo-600 shrink-0" />
-                <span className="text-xs font-medium text-slate-500 animate-pulse">Consulting vector shards & generating grounded reasoning...</span>
+              <div className="bg-slate-800/80 border border-slate-700 p-4 rounded-2xl rounded-tl-none flex items-center gap-3">
+                <Cpu className="w-4 h-4 animate-pulse text-cyan-500 shrink-0" />
+                <span className="text-xs font-mono font-medium text-cyan-400/80 animate-pulse">Processing request...</span>
               </div>
             </div>
           )}
@@ -443,7 +508,7 @@ export default function ChatInterface({ userId, selectedDocId }: ChatInterfacePr
         </div>
 
         {/* Query Input control form */}
-        <form onSubmit={handleQuerySubmit} className="p-6 pt-0 bg-white border-t border-slate-100 pt-5">
+        <form onSubmit={handleQuerySubmit} className="p-6 pt-0 bg-slate-900 border-t border-cyan-900/40 pt-5">
           <div className="relative group">
             <input
               type="text"
@@ -451,32 +516,39 @@ export default function ChatInterface({ userId, selectedDocId }: ChatInterfacePr
               placeholder={
                 selectedDocId 
                   ? "Query this filtered document..." 
-                  : "Search across all indexed intelligence files..."
+                  : "Input instructions to J.A.R.V.I.S..."
               }
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               disabled={isLoading}
-              className="w-full bg-slate-50 text-slate-850 text-xs rounded-2xl py-4 pl-6 pr-24 border border-slate-200 outline-none focus:outline-none focus:ring-2 focus:ring-indigo-500/10 focus:border-indigo-500 transition-all shadow-inner"
+              className="w-full bg-slate-800 text-cyan-50 font-mono text-xs rounded-2xl py-4 pl-6 pr-40 border border-slate-700 outline-none focus:outline-none focus:ring-2 focus:ring-cyan-500/30 focus:border-cyan-500 transition-all shadow-inner placeholder-slate-500"
             />
+            <button
+               type="button"
+               onClick={toggleMic}
+               className={`absolute right-24 top-2 p-2 rounded-xl transition-all ${isListening ? 'text-rose-400 bg-rose-900/50' : 'text-cyan-400 hover:text-cyan-50'} `}
+            >
+               <Mic className="w-5 h-5" />
+            </button>
             <button
               type="submit"
               disabled={isLoading || !inputValue.trim()}
-              className="absolute right-2 top-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-md shadow-indigo-100 flex items-center space-x-1 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              className="absolute right-2 top-2 bg-cyan-700 hover:bg-cyan-600 text-white px-5 py-2 rounded-xl text-xs font-bold transition-all shadow-[0_0_10px_rgba(34,211,238,0.2)] flex items-center space-x-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer font-mono tracking-widest uppercase"
             >
               {isLoading ? (
                 <>
                   <Loader2 className="w-3 h-3 animate-spin mr-1" />
-                  <span>Thinking...</span>
+                  <span>Execute</span>
                 </>
               ) : (
                 <>
-                  <span>Query</span>
-                  <span className="text-xs">⚡</span>
+                  <span>Uplink</span>
+                  <Send className="w-3 h-3 ml-1" />
                 </>
               )}
             </button>
           </div>
-          <p className="text-[10px] text-slate-400 text-center mt-3">Using <strong>RAG v3.5</strong> with text-embedding-004 matching threshold of <strong>0.75</strong></p>
+          <p className="text-[10px] text-cyan-800 text-center mt-3 font-mono">System Core: <strong>J.A.R.V.I.S.</strong> • Vector Resonance Threshold: <strong>0.75</strong></p>
         </form>
       </div>
     </div>

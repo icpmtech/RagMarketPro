@@ -37,6 +37,9 @@ import {
 } from 'recharts';
 import DocumentManager from './components/DocumentManager';
 import ChatInterface from './components/ChatInterface';
+import YahooFinance from './components/YahooFinance';
+import JarvisAssistant from './components/JarvisAssistant';
+import { Activity, Cpu } from 'lucide-react';
 
 const INGEST_THRESHOLD = 5;
 const QUERY_THRESHOLD = 3;
@@ -88,6 +91,7 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
   const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [currentView, setCurrentView] = useState<'dashboard' | 'finance' | 'jarvis'>('dashboard');
 
   const [activities, setActivities] = useState<{
     documents: Array<{ date: string; chunkCount: number }>;
@@ -314,17 +318,17 @@ export default function App() {
 
                 {/* Typography Heading Pairs */}
                 <div>
-                  <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-                    Gemini Flash RAG Workspace
+                  <h1 className="text-2xl font-bold tracking-tight text-slate-900 font-mono text-cyan-900">
+                    J.A.R.V.I.S. Nexus Protocol
                   </h1>
                   <p className="text-xs text-slate-500 font-medium mt-1 uppercase tracking-wider">
-                    Full-Stack AI Knowledge Base
+                    Semantic Cognitive Subsystem
                   </p>
                 </div>
 
                 {/* App Description */}
                 <p className="text-slate-500 text-xs leading-relaxed max-w-sm mx-auto">
-                  Upload PDF, markdown, and structured files. The system automatically partitions text chunks, computes semantic floating-point vector embeddings, and leverages <span className="text-indigo-600 font-semibold">Gemini 3.5 Flash</span> for cost-effective, grounded document intelligence.
+                  Awaiting instructions, Sir. The system automatically partitions text chunks, computes semantic vector embeddings, and leverages <span className="text-cyan-600 font-bold">Gemini 3.5 Flash</span> for cognitive synthesis and highly grounded responses.
                 </p>
 
                 {/* Features Highlights Grid */}
@@ -390,10 +394,10 @@ export default function App() {
                     {/* Header inside mobile sidebar */}
                     <div className="p-5 flex items-center justify-between border-b border-slate-100 shrink-0">
                       <div className="flex items-center space-x-2">
-                        <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center shadow-sm">
-                          <Cpu className="w-4 h-4 text-white" />
+                        <div className="w-8 h-8 bg-cyan-900 rounded-lg flex items-center justify-center shadow-sm">
+                          <Cpu className="w-4 h-4 text-cyan-400" />
                         </div>
-                        <span className="text-lg font-bold tracking-tight text-slate-800">FlashRAG Hub</span>
+                        <span className="text-lg font-bold tracking-tight text-slate-800 font-mono">J.A.R.V.I.S. Hub</span>
                       </div>
                       <button
                         onClick={() => setIsMobileSidebarOpen(false)}
@@ -405,26 +409,36 @@ export default function App() {
 
                     {/* Navigation inside mobile sidebar */}
                     <nav className="flex-1 px-4 space-y-1 py-4 overflow-y-auto">
-                      <a 
-                        href="#" 
+                      <button 
                         onClick={() => {
+                          setCurrentView('dashboard');
                           setIsMobileSidebarOpen(false);
                         }} 
-                        className="flex items-center space-x-3 bg-indigo-50 text-indigo-700 px-3 py-2.5 rounded-xl font-medium text-sm transition-all"
+                        className={`w-full text-left flex items-center space-x-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-all cursor-pointer ${currentView === 'dashboard' ? 'bg-indigo-50 text-indigo-700' : 'text-slate-500 hover:bg-slate-50'}`}
                       >
                         <span className="text-base">📊</span>
                         <span>Dashboard</span>
-                      </a>
-                      <a 
-                        href="#document_manager_block" 
+                      </button>
+                      <button 
                         onClick={() => {
+                          setCurrentView('jarvis');
                           setIsMobileSidebarOpen(false);
                         }} 
-                        className="flex items-center space-x-3 text-slate-500 hover:bg-slate-50 px-3 py-2.5 rounded-xl font-medium text-sm transition-all"
+                        className={`w-full text-left flex items-center space-x-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-all focus:outline-none cursor-pointer ${currentView === 'jarvis' ? 'bg-indigo-50 text-indigo-700' : 'text-slate-500 hover:bg-slate-50'}`}
                       >
-                        <span className="text-base">📂</span>
-                        <span>Knowledge Base</span>
-                      </a>
+                        <Cpu className="w-4 h-4" />
+                        <span>Jarvis Assistant</span>
+                      </button>
+                      <button 
+                        onClick={() => {
+                          setCurrentView('finance');
+                          setIsMobileSidebarOpen(false);
+                        }} 
+                        className={`w-full text-left flex items-center space-x-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-all cursor-pointer ${currentView === 'finance' ? 'bg-indigo-50 text-indigo-700' : 'text-slate-500 hover:bg-slate-50'}`}
+                      >
+                        <Activity className="w-4 h-4" />
+                        <span>Market/Stocks</span>
+                      </button>
                       <button 
                         onClick={() => { 
                           setIsMobileSidebarOpen(false); 
@@ -554,21 +568,34 @@ export default function App() {
             {/* Sidebar Navigation */}
             <aside className="w-64 bg-white border-r border-slate-200 hidden lg:flex flex-col shrink-0 h-full">
               <div className="p-6 flex items-center space-x-2 shrink-0">
-                <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center shadow-sm">
-                  <div className="w-4 h-4 border-2 border-white rounded-full"></div>
+                <div className="w-8 h-8 bg-cyan-900 rounded-lg flex items-center justify-center shadow-sm">
+                  <Cpu className="w-4 h-4 text-cyan-400" />
                 </div>
-                <span className="text-xl font-bold tracking-tight text-slate-800">FlashRAG</span>
+                <span className="text-xl font-bold tracking-tight text-slate-800 font-mono">J.A.R.V.I.S. Nexus</span>
               </div>
               
               <nav className="flex-1 px-4 space-y-1 py-2 overflow-y-auto">
-                <a href="#" className="flex items-center space-x-3 bg-indigo-50 text-indigo-700 px-3 py-2.5 rounded-xl font-medium text-sm transition-all animate-pulse/10">
+                <button 
+                  onClick={() => setCurrentView('dashboard')}
+                  className={`w-full text-left flex items-center space-x-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-all focus:outline-none cursor-pointer ${currentView === 'dashboard' ? 'bg-indigo-50 text-indigo-700' : 'text-slate-500 hover:bg-slate-50'}`}
+                >
                   <span className="text-base">📊</span>
                   <span>Dashboard</span>
-                </a>
-                <a href="#document_manager_block" className="flex items-center space-x-3 text-slate-500 hover:bg-slate-50 px-3 py-2.5 rounded-xl font-medium text-sm transition-all">
-                  <span className="text-base">📂</span>
-                  <span>Knowledge Base</span>
-                </a>
+                </button>
+                <button 
+                  onClick={() => setCurrentView('jarvis')}
+                  className={`w-full text-left flex items-center space-x-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-all focus:outline-none cursor-pointer ${currentView === 'jarvis' ? 'bg-indigo-50 text-indigo-700' : 'text-slate-500 hover:bg-slate-50'}`}
+                >
+                  <Cpu className="w-4 h-4" />
+                  <span>Jarvis Assistant</span>
+                </button>
+                <button 
+                  onClick={() => setCurrentView('finance')}
+                  className={`w-full text-left flex items-center space-x-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-all focus:outline-none cursor-pointer ${currentView === 'finance' ? 'bg-indigo-50 text-indigo-700' : 'text-slate-500 hover:bg-slate-50'}`}
+                >
+                  <Activity className="w-4 h-4" />
+                  <span>Market/Stocks</span>
+                </button>
                 <button onClick={() => alert("Grounded using Gemini 3.5 Flash Model. Top 4 highest cosine matching embeddings are retrieved for each reasoning round.")} className="w-full text-left flex items-center space-x-3 text-slate-500 hover:bg-slate-50 px-3 py-2.5 rounded-xl font-medium text-sm transition-all focus:outline-none cursor-pointer">
                   <span className="text-base">⚙️</span>
                   <span>Engine Settings</span>
@@ -718,10 +745,10 @@ export default function App() {
 
                   {/* Brand Display (Mobile-only logo name or Desktop title) */}
                   <div className="flex items-center gap-2 lg:hidden">
-                    <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center shadow-xs">
-                      <Cpu className="w-4 h-4 text-white" />
+                    <div className="w-8 h-8 bg-cyan-900 rounded-lg flex items-center justify-center shadow-xs">
+                      <Cpu className="w-4 h-4 text-cyan-400" />
                     </div>
-                    <span className="text-sm font-bold tracking-tight text-slate-900">FlashRAG</span>
+                    <span className="text-sm font-bold tracking-tight text-slate-900 font-mono">J.A.R.V.I.S. Uplink</span>
                   </div>
 
                   <div className="hidden lg:flex items-center space-x-4">
@@ -754,23 +781,31 @@ export default function App() {
               </header>
 
               {/* Dashboard Content Grid */}
-              <div className="flex-1 p-4 sm:p-6 grid grid-cols-12 gap-4 sm:gap-6 bg-slate-50 overflow-y-auto lg:overflow-hidden min-h-0">
-                {/* Left Column: File Management */}
-                <section id="document_manager_block" className="col-span-12 lg:col-span-4 flex flex-col min-h-[450px] lg:min-h-0 h-full overflow-hidden">
-                  <DocumentManager 
-                    userId={user.uid}
-                    selectedDocId={selectedDocId}
-                    onSelectDoc={setSelectedDocId}
-                  />
-                </section>
+              <div className="flex-1 flex flex-col overflow-hidden bg-slate-50">
+                {currentView === 'finance' ? (
+                  <YahooFinance userId={user.uid} />
+                ) : currentView === 'jarvis' ? (
+                  <JarvisAssistant userId={user.uid!} />
+                ) : (
+                  <div className="flex-1 p-4 sm:p-6 grid grid-cols-12 gap-4 sm:gap-6 bg-slate-50 overflow-y-auto lg:overflow-hidden min-h-0">
+                    {/* Left Column: File Management */}
+                    <section id="document_manager_block" className="col-span-12 lg:col-span-4 flex flex-col min-h-[450px] lg:min-h-0 h-full overflow-hidden">
+                      <DocumentManager 
+                        userId={user.uid}
+                        selectedDocId={selectedDocId}
+                        onSelectDoc={setSelectedDocId}
+                      />
+                    </section>
 
-                {/* Right Column: Chat Interface */}
-                <section className="col-span-12 lg:col-span-8 flex flex-col min-h-[500px] lg:min-h-0 h-full overflow-hidden">
-                  <ChatInterface 
-                    userId={user.uid}
-                    selectedDocId={selectedDocId}
-                  />
-                </section>
+                    {/* Right Column: Chat Interface */}
+                    <section className="col-span-12 lg:col-span-8 flex flex-col min-h-[500px] lg:min-h-0 h-full overflow-hidden">
+                      <ChatInterface 
+                        userId={user.uid}
+                        selectedDocId={selectedDocId}
+                      />
+                    </section>
+                  </div>
+                )}
               </div>
             </main>
           </motion.div>
